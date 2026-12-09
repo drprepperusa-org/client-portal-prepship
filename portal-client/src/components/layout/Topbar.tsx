@@ -82,7 +82,7 @@ export function Topbar({ title, onOpenMenu }: { title: string; onOpenMenu: () =>
             )}
 
             {/* Date range */}
-            {pathname !== '/inbound' && pathname !== '/audit-log' && pathname !== '/search' && <DateRangeFilter />}
+            {pathname !== '/inbound' && pathname !== '/audit-log' && pathname !== '/search' && <DateRangeFilter excludeRollingPresets={pathname === '/billing'} />}
 
           </div>)}
 

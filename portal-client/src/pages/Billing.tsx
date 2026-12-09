@@ -144,7 +144,7 @@ export default function Billing() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <DateRangePicker from={draftFrom} to={draftTo} preset={preset} onPreset={applyPreset} onFrom={(v) => { setDraftFrom(v); setPreset('custom'); }} onTo={(v) => { setDraftTo(v); setPreset('custom'); }} />
+          <DateRangePicker excludeRollingPresets from={draftFrom} to={draftTo} preset={preset} onPreset={applyPreset} onFrom={(v) => { setDraftFrom(v); setPreset('custom'); }} onTo={(v) => { setDraftTo(v); setPreset('custom'); }} />
           {rangeDirty && (
             <Button size="sm" onClick={applyRange} disabled={!rangeValid} title={rangeValid ? 'Filter billing to this range' : 'Pick a start date on or before the end date'}>
               Apply range

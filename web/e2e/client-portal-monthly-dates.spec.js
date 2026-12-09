@@ -88,6 +88,19 @@ test('Billing uses monthly periods and shares toolbar and inline dates', async (
   await expect.poll(() => detailRequests.at(-1)).toMatchObject({ dateFrom: '2026-09-10', dateTo: '2026-09-12', clientId: '1' });
 });
 
+test('Billing hides rolling presets while retaining month and custom dates',async({page})=>{
+ await setup(page,()=>undefined);
+ await page.goto(base+'/billing');
+ for(const name of ['All','This Month','Last Month'])await expect(page.getByRole('button',{name,exact:true})).toBeVisible();
+ for(const name of ['Last 30 Days','Last 90 Days'])await expect(page.getByRole('button',{name,exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Date range filter',exact:true}).click();
+ const dialog=page.getByRole('dialog');
+ for(const name of ['Last 30 days','Last 90 days'])await expect(dialog.getByRole('button',{name,exact:true})).toHaveCount(0);
+ await expect(dialog.getByRole('button',{name:'Last month',exact:true})).toBeVisible();
+ await expect(dialog.getByLabel('FROM',{exact:true})).toBeVisible();
+ await expect(dialog.getByLabel('TO',{exact:true})).toBeVisible();
+});
+
 test('Returns dates reset pagination and also filter CSV; columns start with Created', async ({ page }) => {
   const requests = [];
   await setup(page, url => {
