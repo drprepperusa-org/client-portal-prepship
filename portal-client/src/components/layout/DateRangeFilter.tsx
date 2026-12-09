@@ -94,7 +94,7 @@ function viewFromRange(next: PortalDateRange): { year: number; month: number } {
   return { year: start.getFullYear(), month: start.getMonth() };
 }
 
-export function DateRangeFilter() {
+export function DateRangeFilter({ excludeRollingPresets = false }: { excludeRollingPresets?: boolean }) {
   const { dateRange, setDateRange } = usePortalFilters();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<PortalDateRange>(dateRange);
@@ -167,7 +167,7 @@ export function DateRangeFilter() {
       <Modal open={open} onClose={() => setOpen(false)} title="Date range" maxWidth={660}>
         <div className="grid sm:grid-cols-[170px_minmax(0,1fr)]">
           <div className="grid grid-cols-2 gap-1 border-b border-white/70 bg-white/45 pb-3 sm:block sm:border-b-0 sm:border-r sm:p-2">
-            {PRESETS.map((preset) => (
+            {PRESETS.filter((preset) => !excludeRollingPresets || (preset.id !== 'last_30' && preset.id !== 'last_90')).map((preset) => (
               <button
                 key={preset.id}
                 type="button"

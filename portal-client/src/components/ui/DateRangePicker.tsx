@@ -15,6 +15,7 @@ export function DateRangePicker({
   onPreset,
   onFrom,
   onTo,
+  excludeRollingPresets = false,
 }: {
   from: string;
   to: string;
@@ -22,10 +23,11 @@ export function DateRangePicker({
   onPreset: (p: Exclude<Preset, 'custom'>) => void;
   onFrom: (v: string) => void;
   onTo: (v: string) => void;
+  excludeRollingPresets?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {PRESETS.map((p) => (
+      {PRESETS.filter((p) => !excludeRollingPresets || (p.id !== '30' && p.id !== '90')).map((p) => (
         <button
           key={p.id}
           onClick={() => onPreset(p.id)}
