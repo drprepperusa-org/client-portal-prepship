@@ -394,7 +394,57 @@ assert.ok(whole.ok, `the full producer payload must not fail the response bounda
 assert.equal(whole.rows.length, accepted.length, 'every producer row survives the response boundary');
 ok('the entire producer payload passes the response boundary in one piece');
 
-const EXPECTED_CHECKS = 16;
+// The live November invoice failed on this valid, orderless reviewed reshipment.
+// Keep the captured producer shape separate from the older generated fixture.
+const replacement = JSON.parse(readFileSync('fixtures/cp-059-reviewed-reshipment.json', 'utf8')).row;
+const mappedReplacement = toCanonicalBillingEventRow(replacement);
+assert.ok(mappedReplacement, 'the producer-issued Replacement row must not reject the invoice');
+const replacementDetail = toPortalDetailRow(mappedReplacement);
+assert.equal(replacementDetail.rowType, 'Replacement');
+assert.equal(replacementDetail.orderId, null);
+assert.equal(replacementDetail.displayReference, replacement.displayReference);
+assert.equal(replacementDetail.canonicalEventId, replacement.canonicalEventId);
+assert.equal(replacementDetail.rowTotal, replacement.grandTotal);
+assert.equal(replacementDetail.shippingTotal, replacement.shippingTotal);
+assert.equal(replacementDetail.packageTotal, replacement.packageTotal);
+assert.equal(toCanonicalBillingEventRow({ ...replacement, rowType: 'Unrecognized' }), null);
+assert.equal(toCanonicalBillingEventRow({ ...replacement, shippingTotal: '8.11' }), null);
+ok('reviewed reshipments preserve canonical identity and money without accepting malformed rows');
+
+// A full-response fetch must retain the replacement AND its neighboring events.
+// Totals deliberately differ from these rows: they belong to the upstream owner.
+const replacementTotals = {
+  orderCount: 1300, pickPackTotal: 3660.25, additionalTotal: 789.5, packageTotal: 735.94,
+  shippingTotal: 10407.96, customsDutiesTotal: 414.36, storageTotal: 184.11,
+  adjustmentTotal: 0, returnPostageTotal: 149.65, returnProcessingTotal: 35,
+  returnTotal: 184.65, replacePostageTotal: 0, replacePickPackTotal: 0, grandTotal: 16376.77,
+};
+let withReplacement;
+try {
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    data: [...fixture.shapes.flatMap((s) => s.rows), replacement], totals: replacementTotals,
+  }), { headers: { 'content-type': 'application/json' } })) as typeof fetch;
+  withReplacement = await fetchCanonicalBillingDetails('Bearer test', {
+    clientId: 4, dateFrom: '2026-11-01', dateTo: '2026-11-30',
+  });
+} finally {
+  globalThis.fetch = originalFetch;
+}
+assert.ok(withReplacement.ok, 'a valid replacement must not turn the whole invoice into a 502');
+assert.equal(withReplacement.rows.length, accepted.length + 1);
+assert.deepEqual(withReplacement.totals, replacementTotals);
+const replacementHtml = renderPortalInvoiceHtml({
+  clientName: 'Regression client', dateFrom: '2026-11-01', dateTo: '2026-11-30',
+  details: withReplacement.rows.map((row) => toPortalDetailRow(row)),
+  invoiceTotals: { ...replacementTotals, qty: 1 },
+});
+assert.ok(replacementHtml.includes('5595-RESHIP-20261130'));
+assert.ok(replacementHtml.includes('<td>Replacement</td>'));
+assert.ok(replacementHtml.includes('$8.31'));
+assert.ok(replacementHtml.includes('$16376.77'));
+ok('the complete printable invoice retains the replacement and upstream total');
+
+const EXPECTED_CHECKS = 18;
 assert.equal(checks, EXPECTED_CHECKS, `expected ${EXPECTED_CHECKS} checks; ${checks} ran`);
 console.log('');
 console.log(`PASS CP-059 producer contract guard - ${checks}/${EXPECTED_CHECKS} checks`);
