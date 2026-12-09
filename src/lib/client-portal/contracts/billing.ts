@@ -111,8 +111,8 @@ export interface BillingInvoiceDetailRow {
    * Return ends up opening the outbound shipment because the order id happened to match.
    */
   returnId?: number | string | null;
-  /** 'Outbound' | 'Return'. Decided by PrepShip; the portal never classifies. */
-  rowType?: 'Outbound' | 'Return' | null;
+  /** Decided by PrepShip, including independent reviewed reshipments. */
+  rowType?: 'Outbound' | 'Return' | 'Replacement' | null;
   /** e.g. 1234, 1234-RETURN, 1234-RETURN-2. Rendered verbatim, never minted locally. */
   displayReference?: string | null;
   /** PrepShip-issued applicability/classification. No portal country/territory comparison. */

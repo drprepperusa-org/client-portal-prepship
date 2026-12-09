@@ -12,6 +12,9 @@
 import { expect, test } from '@playwright/test';
 import { renderPortalInvoiceHtml } from '../../src/lib/client-portal/invoice-html';
 import { BILLING_COLUMN_SECTIONS } from '../../src/lib/client-portal/contracts/billing-columns';
+import { readFileSync } from 'node:fs';
+import { toCanonicalBillingEventRow } from '../../src/lib/client-portal/prepship-billing-details-proxy';
+import { toPortalDetailRow } from '../../src/lib/client-portal/read-models/canonical-invoice-events';
 
 const baseUrl = 'http://127.0.0.1:5177';
 const storageKey = 'sb-portal-e2e-auth-token';
@@ -226,6 +229,39 @@ async function openDetailRows(page) {
     await page.waitForLoadState('networkidle');
   }
 }
+
+test('Invoice button opens a printable invoice containing a reviewed replacement', async ({ page }) => {
+  const raw = JSON.parse(readFileSync('fixtures/cp-059-reviewed-reshipment.json', 'utf8')).row;
+  const validated = toCanonicalBillingEventRow(raw);
+  expect(validated).not.toBeNull();
+  const detail = toPortalDetailRow(validated);
+  await setupBilling(page, [detail]);
+  await page.route('**/api/client-portal/invoice?**', async route => {
+    const query = new URL(route.request().url()).searchParams;
+    expect(query.get('clientId')).toBe('1');
+    expect(query.get('dateFrom')).toBe('2026-08-01');
+    expect(query.get('dateTo')).toBe('2026-08-31');
+    await route.fulfill({ contentType: 'text/html', body: renderPortalInvoiceHtml({
+      clientName: 'Regression client', dateFrom: '2026-08-01', dateTo: '2026-08-31',
+      details: [detail], invoiceTotals: {
+        orderCount: 1300, qty: 1, pickPackTotal: 3660.25, additionalTotal: 789.5,
+        packageTotal: 735.94, shippingTotal: 10407.96, customsDutiesTotal: 414.36,
+        storageTotal: 184.11, adjustmentTotal: 0, returnPostageTotal: 149.65,
+        returnProcessingTotal: 35, returnTotal: 184.65,
+        replacePostageTotal: 0, replacePickPackTotal: 0, grandTotal: 16376.77,
+      },
+    }) });
+  });
+  await page.goto(`${baseUrl}/billing`);
+  const popupPromise = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Invoice', exact: true }).click();
+  const invoice = await popupPromise;
+  const row = invoice.locator('tbody tr').filter({ hasText: raw.displayReference });
+  await expect(row).toContainText('Replacement');
+  await expect(row).toContainText('$8.31');
+  await expect(invoice.locator('.total')).toContainText('$16376.77');
+  await expect(page.getByText('Invoice failed', { exact: true })).toHaveCount(0);
+});
 
 test('billing sorting keeps existing rows and count visible until the server responds', async ({ page }) => {
   const rows = [canonical({ displayReference: 'SORT-A' }), canonical({ displayReference: 'SORT-B' })];

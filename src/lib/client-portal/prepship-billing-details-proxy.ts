@@ -29,7 +29,7 @@
 import { env } from '../env.js';
 
 /** Exactly the values PrepShip's `BillingRowType` can take. Not widened locally. */
-export type CanonicalBillingRowType = 'Outbound' | 'Return';
+export type CanonicalBillingRowType = 'Outbound' | 'Return' | 'Replacement';
 
 /** Exactly the values PrepShip's `BillingDestination` can take. Not widened locally. */
 export type CanonicalBillingDestination = 'Domestic' | 'International' | 'Needs Review' | 'N/A';
@@ -62,7 +62,7 @@ export interface CanonicalBillingEventRow {
   orderNumber: string | null;
   /** Relational return identity. Null on an outbound row. NEVER derived from a display string. */
   returnId: number | string | null;
-  /** 'Outbound' | 'Return', decided upstream. */
+  /** 'Outbound' | 'Return' | 'Replacement', decided upstream. */
   rowType: CanonicalBillingRowType | null;
   /** e.g. "1234", "1234-RETURN", "1234-RETURN-2". A LABEL, never a key. */
   displayReference: string | null;
@@ -135,7 +135,9 @@ const ALLOWED_BOOLEAN_FIELDS = [
 /** The exact identity format PrepShip publishes: 32 lowercase hex characters. */
 const CANONICAL_EVENT_ID_PATTERN = /^[0-9a-f]{32}$/;
 
-const ROW_TYPES: readonly string[] = ['Outbound', 'Return'];
+// Reviewed reshipments are independent Replacement events in PrepShip's
+// billingRowIdentity contract, including rows without an orderId.
+const ROW_TYPES: readonly string[] = ['Outbound', 'Return', 'Replacement'];
 // PS-522: N/A is issued only by PrepShip's canonical non-shipping applicability
 // owner. The portal accepts and renders it; missing country still proves nothing.
 const DESTINATIONS: readonly string[] = ['Domestic', 'International', 'Needs Review', 'N/A'];
